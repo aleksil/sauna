@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="no">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Badstuestrøm i Oslo</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="loading-overlay" class="loading-overlay" hidden aria-live="polite" aria-busy="true">
+      <div class="loading-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <strong>Laster strømdata</strong>
+        <span>Henter priser og oppdaterer beregningene.</span>
+      </div>
+    </div>
+    <main class="page">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">6 kW saunaovn i NO1 / Oslo</p>
+          <h1>Se hva badstuen faktisk koster time for time.</h1>
+          <p class="lead">
+            Appen henter spotpris fra Hva koster strømmen, legger til Elvia-nettleie
+            i Oslo og sammenligner kostnaden med spotpris, strømstøtte og
+            Norgespris.
+          </p>
+        </div>
+        <div class="hero-stats">
+          <article class="stat-card">
+            <span>Nåværende timepris</span>
+            <strong id="current-hour-price">Laster...</strong>
+            <small id="current-hour-range">NO1</small>
+          </article>
+          <article class="stat-card">
+            <span>Dagens snitt</span>
+            <strong id="daily-average-price">Laster...</strong>
+            <small>Spotpris ekskl. mva fra API</small>
+          </article>
+          <article class="stat-card">
+            <span>Fast kraftpris</span>
+            <strong>0,50 kr/kWh</strong>
+            <small>Norgespris inkl. mva, før påslag</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="panel controls-panel">
+          <div class="panel-header">
+            <h2>Beregning</h2>
+            <p>Juster økt, oppvarming og antatt bakgrunnsforbruk.</p>
+          </div>
+
+          <form id="calculator-form" class="controls">
+            <label>
+              Dato
+              <input id="date-input" name="date" type="date" />
+            </label>
+
+            <label>
+              Starttid
+              <select id="start-time-input" name="startTime"></select>
+            </label>
+
+            <label>
+              Oppvarmingstid
+              <input id="warmup-minutes-input" name="warmupMinutes" type="range" min="15" max="120" step="15" value="45" />
+              <span id="warmup-minutes-value" class="range-value">45 min</span>
+            </label>
+
+            <label>
+              Badstutid
+              <input id="session-minutes-input" name="sessionMinutes" type="range" min="15" max="180" step="15" value="60" />
+              <span id="session-minutes-value" class="range-value">60 min</span>
+            </label>
+
+            <label>
+              Effekt under bruk
+              <input id="usage-load-input" name="usageLoad" type="range" min="20" max="100" step="5" value="55" />
+              <span id="usage-load-value" class="range-value">55 % av 6 kW</span>
+            </label>
+
+            <label>
+              Månedlig forbruk før badstue
+              <input id="monthly-usage-input" name="monthlyUsage" type="number" min="0" max="10000" step="50" value="2500" />
+              <span class="helper">Brukes for å vurdere 5 000 kWh-grensen for strømstøtte og Norgespris.</span>
+            </label>
+
+            <label>
+              Månedens topp-timer uten badstue
+              <input id="existing-peak-input" name="existingPeak" type="number" min="0" max="25" step="0.1" value="4.5" />
+              <span class="helper">Gjennomsnitt av de tre høyeste døgnmaksene så langt denne måneden.</span>
+            </label>
+
+            <div class="presets">
+              <button type="button" class="preset-button" data-warmup="30" data-session="30" data-load="50">Kort økt</button>
+              <button type="button" class="preset-button" data-warmup="45" data-session="60" data-load="55">Standard</button>
+              <button type="button" class="preset-button" data-warmup="60" data-session="90" data-load="60">Lang økt</button>
+              <button type="button" class="preset-button" data-warmup="75" data-session="120" data-load="65">Hele kvelden</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="panel result-panel">
+          <div class="panel-header">
+            <h2>Kostnad for valgt økt</h2>
+            <p>Alle totaler inkluderer spot/ordning, mva og Elvia-nettleie for energi.</p>
+          </div>
+
+          <div id="scenario-cards" class="scenario-cards"></div>
+
+          <div class="result-notes">
+            <div>
+              <span class="label">Estimert energibruk</span>
+              <strong id="energy-used">-</strong>
+            </div>
+            <div>
+              <span class="label">Fastledd-risiko</span>
+              <strong id="step-impact">-</strong>
+            </div>
+            <div>
+              <span class="label">Kommentar</span>
+              <strong id="session-summary">-</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid lower-grid">
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Månedskalkulator</h2>
+            <p>Velg måned og estimer økter på helg eller fra kl. 18 på hverdager i den perioden.</p>
+          </div>
+
+          <div class="monthly-controls">
+            <label>
+              Måned
+              <select id="monthly-month-input" name="monthlyMonth"></select>
+            </label>
+
+            <label>
+              Antall økter per måned
+              <input id="sessions-per-month-input" name="sessionsPerMonth" type="number" min="0" max="60" step="1" value="8" />
+            </label>
+
+            <label>
+              Når skjer øktene?
+              <select id="monthly-timing-input" name="monthlyTiming">
+                <option value="mixed">Blandet helg + kveld</option>
+                <option value="weekday">Kun hverdager etter 18</option>
+                <option value="weekend">Kun helg</option>
+              </select>
+            </label>
+          </div>
+
+          <div id="monthly-scenario-cards" class="scenario-cards"></div>
+
+          <div class="result-notes monthly-notes">
+            <div>
+              <span class="label">Badstuforbruk per måned</span>
+              <strong id="monthly-sauna-usage">-</strong>
+            </div>
+            <div>
+              <span class="label">Totalt husholdningsforbruk</span>
+              <strong id="monthly-total-usage">-</strong>
+            </div>
+            <div>
+              <span class="label">Prisgrunnlag</span>
+              <strong id="monthly-price-basis">-</strong>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Prisoversikt</h2>
+            <p>Historikk for valgt dag og de siste 14 dagene i NO1.</p>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="hourly-chart" width="960" height="280" aria-label="Timepriser"></canvas>
+          </div>
+          <div id="history-strip" class="history-strip"></div>
+          <div id="hourly-table" class="hourly-table"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Hva er med i regnestykket?</h2>
+            <p>Forenklet modell med eksplisitte satser og antakelser.</p>
+          </div>
+          <ul class="facts">
+            <li>Saunaovn er satt til 6 kW.</li>
+            <li>Oppvarming regnes som 100 % last.</li>
+            <li>Badstutid regnes med justerbar termostatfaktor.</li>
+            <li>Månedskalkulatoren antar start kl. 18 og bruker tilgjengelige NO1-priser for valgt måned.</li>
+            <li>Elvia 2026 i Oslo: energiledd 36,40 øre/kWh dag, 26,40 øre/kWh natt/helg, inkl. avgifter.</li>
+            <li>Elvia fastledd 2026: trinn 1-5 er 125, 190, 300, 410 og 520 kr/mnd.</li>
+            <li>Strømstøtte: 90 % over 77 øre/kWh ekskl. mva, time for time, opptil 5 000 kWh per måned.</li>
+            <li>Norgespris: 40 øre/kWh ekskl. mva fra 1. oktober 2025 til 31. desember 2026, opptil 5 000 kWh per måned.</li>
+          </ul>
+
+          <div class="sources">
+            <a href="https://www.hvakosterstrommen.no/strompris-api" target="_blank" rel="noreferrer">Hva koster strømmen API</a>
+            <a href="https://www.elvia.no/nettleie/alt-om-nettleiepriser/nettleie-pris/" target="_blank" rel="noreferrer">Elvia nettleie 2026</a>
+            <a href="https://www.nve.no/reguleringsmyndigheten/kunde/stroem/dette-er-stroemstoetteordningen-for-hoeye-stroempriser/stroemstoette-for-husholdninger/" target="_blank" rel="noreferrer">NVE strømstøtte</a>
+            <a href="https://www.regjeringen.no/no/tema/energi/strom/sporsmal-og-svar-om-norgespris/id3089310/" target="_blank" rel="noreferrer">Regjeringen om Norgespris</a>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
